@@ -2,11 +2,11 @@
  * One file. No build step. No CDN. Works from file:// and GitHub Pages.
  * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
  *
- * Exposes window.Loom with: storage, i18n, csv, theme, a11y, pwa, seo, ui.
+ * Exposes window.Loom with: storage, i18n, csv, theme, a11y, pwa, seo, ui, screen.
  */
 (function (root) {
   "use strict";
-  var VERSION = "0.1.0";
+  var VERSION = "1.1.0";
   var Loom = { version: VERSION };
 
   /* ---------- storage (localStorage + a tiny IndexedDB wrapper) ---------- */
@@ -278,6 +278,190 @@
         });
         return e;
       }
+    };
+  })();
+
+  /* ---------- screen (canvas sizing, tab visibility, wake lock, fullscreen) ----------
+     The five things every canvas app gets wrong once, and a phone game gets wrong
+     every release. Each function takes an optional `{ win }` so it can be tested
+     in Node; in a page it uses the real window.
+
+     1. THE BACKING STORE IS CSS SIZE x A CAPPED DPR. A 3x phone is nine times the
+        pixels for one and a half times the sharpness, and the frame rate is what
+        pays. Uncapped is a game that runs at 30 fps on exactly the phones that
+        have the best screens.
+     2. ASSIGNING canvas.width CLEARS THE CANVAS — even when the value is the same.
+        So `fit` writes the size only when it changed and reports `changed: true`,
+        because the caller has to redraw whatever it prerendered. The bug it
+        prevents: rotate the phone, the prerendered floor plan is blank, and the
+        game looks broken on every resize.
+     3. devicePixelRatio CHANGES WHILE THE PAGE IS OPEN — dragging the window to a
+        second monitor, or zooming. A ratio read once at boot is wrong the moment
+        the user does either, and `observe` watches the media query, not just
+        `resize`.
+     4. A HIDDEN TAB IS NOT A RUNNING GAME. `visible(cb)` says so, so the loop can
+        pause instead of burning battery and drifting.
+     5. THE WAKE LOCK IS RELEASED BY THE BROWSER WHEN THE TAB HIDES, silently. The
+        lock must be re-acquired on the way back, or the phone dims mid-run. And
+        where the API does not exist (older Safari, every desktop browser without
+        it) it reports `false` instead of throwing. */
+  Loom.screen = (function () {
+    function winOf(o) {
+      if (o && o.win) return o.win;
+      if (typeof window !== "undefined") return window;
+      return root || {};
+    }
+
+    function ratio(cap) {
+      var w = winOf();
+      var dpr = (w && w.devicePixelRatio) || 1;
+      var max = cap == null ? 2 : cap;
+      if (!(dpr > 0)) dpr = 1;
+      /* never below 1: a zoomed-out page still draws one pixel per pixel */
+      return Math.max(1, Math.min(dpr, max));
+    }
+
+    /* Size the backing store to the CSS box. Returns what it did, and whether the
+       caller must redraw. */
+    function fit(canvas, opts) {
+      var o = opts || {};
+      var w = winOf(o);
+      var dpr = o.dpr > 0 ? o.dpr : ratio(o.cap);
+      var cssW = o.width > 0 ? o.width : (canvas.clientWidth || canvas.width || 0);
+      var cssH = o.height > 0 ? o.height : (canvas.clientHeight || canvas.height || 0);
+      if (!(cssW > 0) || !(cssH > 0)) return { w: canvas.width | 0, h: canvas.height | 0, dpr: dpr, changed: false };
+      var bw = Math.round(cssW * dpr);
+      var bh = Math.round(cssH * dpr);
+      var changed = false;
+      if (canvas.width !== bw) { canvas.width = bw; changed = true; }
+      if (canvas.height !== bh) { canvas.height = bh; changed = true; }
+      if (canvas.style) {
+        canvas.style.width = cssW + "px";
+        canvas.style.height = cssH + "px";
+      }
+      if (o.scale !== false && canvas.getContext) {
+        var ctx = canvas.getContext("2d");
+        /* draw in CSS pixels; the backing store is the only thing that is bigger */
+        if (ctx && ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      return { w: bw, h: bh, dpr: dpr, changed: changed, cssW: cssW, cssH: cssH };
+    }
+
+    /* Keep a canvas fitted through resizes AND through a devicePixelRatio change.
+       Returns a function that stops watching. */
+    function observe(canvas, cb, opts) {
+      var o = opts || {};
+      var w = winOf(o);
+      var last = ratio(o.cap);
+      function run() {
+        var r = fit(canvas, o);
+        if (cb) cb(r);
+      }
+      function onResize() {
+        last = ratio(o.cap);
+        run();
+      }
+      if (w && w.addEventListener) {
+        w.addEventListener("resize", onResize);
+        w.addEventListener("orientationchange", onResize);
+      }
+      if (w && w.matchMedia) {
+        /* the dpr query fires on zoom and on a monitor change; `resize` does not */
+        var mq = w.matchMedia("(resolution: " + last + "dppx)");
+        if (mq && mq.addEventListener) mq.addEventListener("change", onResize);
+      }
+      run();
+      return function stop() {
+        if (w && w.removeEventListener) {
+          w.removeEventListener("resize", onResize);
+          w.removeEventListener("orientationchange", onResize);
+        }
+      };
+    }
+
+    /* cb(isVisible), called once immediately. Returns an unsubscribe. */
+    function visible(cb, opts) {
+      var o = opts || {};
+      var w = winOf(o);
+      var doc = o.doc || (w && w.document) || (typeof document !== "undefined" ? document : null);
+      function hidden() {
+        if (doc && typeof doc.hidden === "boolean") return doc.hidden;
+        if (doc && typeof doc.visibilityState === "string") return doc.visibilityState === "hidden";
+        return false;
+      }
+      function fire() { if (cb) cb(!hidden()); }
+      if (doc && doc.addEventListener) doc.addEventListener("visibilitychange", fire);
+      fire();
+      return function () { if (doc && doc.removeEventListener) doc.removeEventListener("visibilitychange", fire); };
+    }
+
+    var lock = null;
+    var wantLock = false;
+
+    /* Ask for a screen wake lock and keep it: re-acquired whenever the tab comes
+       back, because the browser drops it on hide. Resolves to whether one is held. */
+    function wake(opts) {
+      var o = opts || {};
+      var w = winOf(o);
+      var nav = o.navigator || (w && w.navigator) || (typeof navigator !== "undefined" ? navigator : null);
+      wantLock = true;
+      if (!nav || !nav.wakeLock || typeof nav.wakeLock.request !== "function") {
+        return Promise.resolve(false);
+      }
+      return nav.wakeLock.request("screen").then(function (sentinel) {
+        lock = sentinel || null;
+        if (lock && lock.addEventListener) {
+          lock.addEventListener("release", function () { if (lock === sentinel) lock = null; });
+        }
+        return true;
+      }).catch(function () { return false; });
+    }
+
+    function sleep() {
+      wantLock = false;
+      var l = lock;
+      lock = null;
+      if (l && l.release) { try { l.release(); } catch (e) {} }
+      return true;
+    }
+
+    /* Re-acquire after a hide: call it from the visible callback, or use `keepAwake`. */
+    function keepAwake(opts) {
+      var off = visible(function (isVisible) {
+        if (!wantLock) return;
+        if (isVisible) wake(opts);
+      }, opts);
+      wake(opts);
+      return function () { off(); sleep(); };
+    }
+
+    function fullscreen(el, opts) {
+      var o = opts || {};
+      var w = winOf(o);
+      var doc = o.doc || (w && w.document) || (typeof document !== "undefined" ? document : null);
+      var target = el || (doc && doc.documentElement);
+      if (!target || !target.requestFullscreen) return Promise.resolve(false);
+      return target.requestFullscreen().then(function () { return true; }).catch(function () { return false; });
+    }
+
+    function exitFullscreen(opts) {
+      var o = opts || {};
+      var w = winOf(o);
+      var doc = o.doc || (w && w.document) || (typeof document !== "undefined" ? document : null);
+      if (!doc || !doc.exitFullscreen) return Promise.resolve(false);
+      return doc.exitFullscreen().then(function () { return true; }).catch(function () { return false; });
+    }
+
+    return {
+      ratio: ratio,
+      fit: fit,
+      observe: observe,
+      visible: visible,
+      wake: wake,
+      sleep: sleep,
+      keepAwake: keepAwake,
+      fullscreen: fullscreen,
+      exitFullscreen: exitFullscreen
     };
   })();
 

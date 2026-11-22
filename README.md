@@ -39,6 +39,35 @@ block. Nothing else is required.
 | `Loom.pwa` | `register(sw)`, `themeColor(color)`. |
 | `Loom.seo` | `title`, `description`, `jsonld`. |
 | `Loom.ui` | `el(tag, props, children)` — a tiny DOM helper. |
+| `Loom.screen` | `ratio(cap)`, `fit(canvas)`, `observe(canvas, cb)`, `visible(cb)`, `wake()`, `sleep()`, `keepAwake()`, `fullscreen(el)` — canvas DPR sizing, tab visibility, a wake lock that re-acquires, fullscreen. |
+
+## Canvas, tabs and phones *(1.1.0)*
+
+The five things a canvas app gets wrong once — and a phone game gets wrong every release.
+
+```js
+// the backing store is CSS size x a CAPPED dpr: a 3x phone is 9x the pixels
+const r = Loom.screen.fit(canvas);          // { w, h, dpr, changed }
+if (r.changed) redrawPrerenderedLayers();   // assigning canvas.width CLEARS it
+
+Loom.screen.observe(canvas, (r) => { /* resized, or the dpr changed */ });
+
+Loom.screen.visible((isVisible) => isVisible ? game.start() : game.stop());
+
+Loom.screen.keepAwake();                    // re-acquired after the tab comes back
+Loom.screen.fullscreen(canvas);
+```
+
+| Rule | Why |
+| --- | --- |
+| The DPR is capped (2 by default) | Uncapped is a game that runs at 30 fps on exactly the phones with the best screens |
+| `fit` reports `changed` | Assigning `canvas.width` clears the canvas even when the value is identical, so a resize wipes anything prerendered unless the caller redraws |
+| `observe` watches the dpr media query, not just `resize` | Dragging a window to a second monitor or zooming changes the ratio while the page is open |
+| A hidden tab is not a running game | `visible(cb)` lets the loop pause instead of burning battery and drifting |
+| The wake lock is re-acquired on the way back | The browser releases it when the tab hides, silently, and the phone dims mid-run |
+| No API is `false`, not a throw | Older Safari has no wake lock, and a game must still boot there |
+
+Every function takes an optional `{ win }` so it is testable in Node; in a page it uses yours.
 
 ## Conventions it follows
 

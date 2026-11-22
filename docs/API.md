@@ -1,6 +1,6 @@
 # web-kit — API reference
 
-**Version 1.0.0.** The shared offline-first runtime for drsamonline apps: one file, no
+**Version 1.1.0.** The shared offline-first runtime for drsamonline apps: one file, no
 build step, no CDN, works from `file://` and from GitHub Pages.
 
 Generated from `web-kit.js`: every name and argument below is read out of the source.
@@ -81,8 +81,27 @@ Loom.storage.get('theme', 'light')
 |---|---|
 | `Loom.ui.el` | `(tag, props, children)` |
 
+## `Loom.screen` (9 methods)
+
+Canvas sizing for a real screen, and the four browser behaviours a game needs.
+Each takes an optional `{ win }` so it runs in Node.
+
+| Method | Arguments |
+|---|---|
+| `Loom.screen.ratio` | `(cap)` — the device pixel ratio, never below 1, capped (default 2) |
+| `Loom.screen.fit` | `(canvas, { dpr, cap, width, height, scale })` -> `{ w, h, dpr, changed }` |
+| `Loom.screen.observe` | `(canvas, cb, opts)` — resize + dpr change; returns a stop function |
+| `Loom.screen.visible` | `(cb, opts)` — `cb(isVisible)` at once and on every change |
+| `Loom.screen.wake` | `(opts)` -> `Promise<boolean>` — screen wake lock, `false` where absent |
+| `Loom.screen.sleep` | `()` — release the lock |
+| `Loom.screen.keepAwake` | `(opts)` — take it now and re-acquire on every return to the tab |
+| `Loom.screen.fullscreen` | `(el, opts)` -> `Promise<boolean>` |
+| `Loom.screen.exitFullscreen` | `(opts)` -> `Promise<boolean>` |
+
 ## Notes
 
 - Zero dependencies. `Loom.storage` prefers IndexedDB and falls back to localStorage;
   `Loom.ui` builds elements without a framework; `Loom.pwa` and `Loom.seo` write the
   head tags a static page needs.
+- `Loom.screen.fit` reports `changed` because assigning `canvas.width` clears the
+  canvas even when the value is the same — the caller has to redraw what it prerendered.
