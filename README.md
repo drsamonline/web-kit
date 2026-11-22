@@ -112,3 +112,9 @@ Nothing is gated behind it: no accounts, no tracking, no network requests.
 PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
 
 Part of the Forge system. Kits are open; the orchestrator is licensed.
+
+## Assets
+
+Every binary asset in this repository is declared in `ASSETS.json` with a source and a
+licence, and `node tools/check-assets.mjs` — run in CI — fails on an undeclared file, a
+missing source, or a copyleft licence this licence cannot carry.

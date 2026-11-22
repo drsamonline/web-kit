@@ -27,3 +27,6 @@ jobs:
           node-version: "20"
       - name: Run tests
         run: node test-node.js
+
+      - name: Check every asset is declared
+        run: node tools/check-assets.mjs
