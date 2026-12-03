@@ -1,9 +1,14 @@
 # web-kit
 
+<!-- visual:start -->
+<p align="center">
+  <img src="assets/readme/card.svg" alt="web-kit — The shared offline-first runtime for drsamonline apps: storage, i18n (EN/HI/GU), CSV, PWA, theme, SEO and accessibility." width="100%">
+</p>
+<!-- visual:end -->
+
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-2e7d32)](LICENSE)
 
 [![test](https://github.com/drsamonline/web-kit/actions/workflows/test.yml/badge.svg)](https://github.com/drsamonline/web-kit/actions/workflows/test.yml)
-
 
 **The shared offline-first runtime for drsamonline apps.** One file, no build
 step, no CDN. Works from `file://` and from GitHub Pages.
