@@ -37,7 +37,7 @@ block. Nothing else is required.
 | API | Does |
 |---|---|
 | `Loom.storage` | `get/set/remove/clear` on localStorage (namespaced), plus a small IndexedDB wrapper (`put/getItem/all`) for larger data. |
-| `Loom.i18n` | `t(key)`, `setLang`, `langs`, `extend` — English, Hindi and Gujarati built in. |
+| `Loom.i18n` | `t(key)`, `setLang`, `langs`, `extend` — English, Hindi and Gujarati built in. `tools/i18n.mjs` extracts the keys to gettext `.po` files and fails CI when a language is incomplete. |
 | `Loom.csv` | `toCSV(rows)`, `fromCSV(text)`, `download(name, text)`. |
 | `Loom.theme` | `apply`, `set`, `toggle` — light/dark tokens as CSS variables. |
 | `Loom.a11y` | `trapFocus(el)`, `announce(msg)`. |
@@ -123,3 +123,26 @@ Part of the Forge system. Kits are open; the orchestrator is licensed.
 Every binary asset in this repository is declared in `ASSETS.json` with a source and a
 licence, and `node tools/check-assets.mjs` — run in CI — fails on an undeclared file, a
 missing source, or a copyleft licence this licence cannot carry.
+
+---
+
+## Translating an app
+
+The runtime ships three languages. The workflow around it is gettext's, because that is
+what a translator already knows:
+
+```sh
+node tools/i18n.mjs extract    # -> i18n/messages.pot   (every key, with its call sites)
+node tools/i18n.mjs merge      # -> i18n/<lang>.po      (keeps existing translations)
+node tools/i18n.mjs check      # coverage; exits 1 on a gap
+```
+
+`check` is the part that matters. `Loom.i18n.t()` falls back to English, so an app with
+forty new keys and three stale Hindi strings looks finished and is not. The gate treats a
+msgstr that still equals the English text as untranslated, which is the failure worth
+catching.
+
+`merge` never throws work away: it keeps a translator's msgstr, and it seeds from the
+translations that already exist in `web-kit.js`, so the kit's own Hindi and Gujarati are
+never lost to a re-extract. Nothing here machine-translates — a filled-in msgstr that is
+still English would make coverage read 100% while the Hindi was English.
