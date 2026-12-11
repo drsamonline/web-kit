@@ -42,6 +42,12 @@ const MIN = Number(flag("--min", "100"));
 const LANGS = ["en", "hi", "gu"];
 
 const SKIP_DIRS = new Set([".git", "node_modules", "i18n", "assets", "test", "tools", "docs"]);
+/* `docs/` is skipped because it is usually documentation, and a `t("...")` quoted in a README
+ * is not a string to translate. But every app in this fleet publishes from `docs/play/` (see
+ * PAGES.json in each repo: landing `docs/index.html`, app `docs/play/index.html`) — so the one
+ * directory that IS the app was being skipped. base-bench, whose page has 28 `data-i18n`
+ * attributes, extracted as **0 keys** until this was fixed. */
+const APP_DIRS = new Set(["docs/play"]);
 const SOURCE_EXT = new Set([".html", ".htm", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"]);
 
 /* Three ways a key reaches the runtime, and all three are used in the wild:
@@ -53,13 +59,18 @@ const CALL_RE = /\b(?:Loom\s*\.\s*)?i18n\s*\.\s*t\s*\(\s*(["'`])([A-Za-z0-9_.:-]
 const ATTR_RE = /\bdata-i18n(?:-[a-z-]+)?\s*=\s*(["'])([A-Za-z0-9_.:-]+)\1/g;
 const DICT_BLOCK_RE = /\b(en|hi|gu)\s*:\s*\{([^}]*)\}/g;
 
-function walk(dir, out = []) {
+function walk(dir, out = [], root = ROOT) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name.startsWith(".") && entry.name !== ".") continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (SKIP_DIRS.has(entry.name)) continue;
-      walk(full, out);
+      const relDir = path.relative(root, full).split(path.sep).join("/");
+      // A skipped directory may still be the ANCESTOR of an app directory: `docs` is skipped,
+      // but `docs/play` is the app, so we must descend through `docs` to reach it. Checking
+      // only `APP_DIRS.has(relDir)` never fired, because the skip happened one level up.
+      const ancestorOfApp = [...APP_DIRS].some((d) => d.startsWith(relDir + "/"));
+      if (SKIP_DIRS.has(entry.name) && !APP_DIRS.has(relDir) && !ancestorOfApp) continue;
+      walk(full, out, root);
     } else if (SOURCE_EXT.has(path.extname(entry.name).toLowerCase())) {
       // A key used only to prove the fallback works (`t("missing_key")`) is not a string
       // anybody translates. Test files never contribute msgids.

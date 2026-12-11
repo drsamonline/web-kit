@@ -66,6 +66,26 @@ ok("extract finds keys from code, markup and the kit dictionary", () => {
   }
 });
 
+ok("an app that publishes from docs/play is scanned, not skipped as documentation", () => {
+  // Every repo in this fleet publishes its app from docs/play/ (PAGES.json: landing
+  // docs/index.html, app docs/play/index.html). `docs` is in the skip list because a
+  // t("...") quoted in a README is not a string to translate — which meant the one
+  // directory that IS the app was skipped. base-bench extracted as 0 keys because of it.
+  const dir = fixture({ kitDict: '{ en: { save: "Save" }, hi: {}, gu: {} }', appKeys: [] });
+  fs.mkdirSync(path.join(dir, "docs", "play"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "docs", "play", "index.html"),
+    '<button data-i18n="ui_save">Save</button><span data-i18n="ui_clear">Clear</span>');
+  // a README example must still be ignored
+  fs.writeFileSync(path.join(dir, "docs", "README.md"), 'Call `Loom.i18n.t("not_a_real_key")`.');
+  const r = run(dir, ["extract"]);
+  assert.equal(r.status, 0, r.stderr);
+  const pot = fs.readFileSync(path.join(dir, "i18n", "messages.pot"), "utf8");
+  assert.match(pot, /msgid "ui_save"/, "the app in docs/play must be scanned");
+  assert.match(pot, /msgid "ui_clear"/);
+  assert.match(pot, /docs\/play\/index\.html/, "call sites must name the page");
+  assert.doesNotMatch(pot, /not_a_real_key/, "markdown docs must stay skipped");
+});
+
 ok("a key used only by a test file is not a string to translate", () => {
   const dir = fixture({ kitDict: '{ en: { save: "Save" }, hi: {}, gu: {} }', appKeys: ["save"] });
   fs.writeFileSync(path.join(dir, "test-node.js"),
