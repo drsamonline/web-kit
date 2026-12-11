@@ -236,7 +236,11 @@ function main() {
       for (const key of [...found.refs.keys()].sort()) {
         const prev = existing.get(key);
         const seeded = (prev && prev.msgstr) || (found.dict[lang] && found.dict[lang][key]) || "";
-        merged.set(key, { msgid: key, msgstr: seeded, refs: found.refs.get(key) });
+        // refs are {file,line} objects from extract(); a .po comment needs "file:line".
+        // A kit-dictionary key has no line (it is defined, not called) — name the file only.
+        const where = (found.refs.get(key) || []).slice(0, 3)
+          .map((r) => (r.line > 0 ? `${r.file}:${r.line}` : r.file));
+        merged.set(key, { msgid: key, msgstr: seeded, refs: where });
       }
       fs.writeFileSync(path.join(OUTDIR, `${lang}.po`), poText(merged, lang));
       const dropped = [...existing.keys()].filter((k) => !merged.has(k)).length;

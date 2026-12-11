@@ -5,34 +5,34 @@ msgstr ""
 "Language: hi\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
-#: [object Object]
+#: web-kit.js
 msgid "app_ready"
 msgstr "तैयार। आपका डेटा इस डिवाइस पर ही रहता है।"
 
-#: [object Object]
+#: web-kit.js
 msgid "cancel"
 msgstr "रद्द करें"
 
-#: [object Object]
+#: web-kit.js
 msgid "export"
 msgstr "निर्यात"
 
-#: [object Object]
+#: web-kit.js
 msgid "import"
 msgstr "आयात"
 
-#: [object Object]
+#: web-kit.js
 msgid "language"
 msgstr "भाषा"
 
-#: [object Object]
+#: web-kit.js
 msgid "save"
 msgstr "सहेजें"
 
-#: [object Object]
+#: web-kit.js
 msgid "search"
 msgstr "खोजें"
 
-#: [object Object]
+#: web-kit.js
 msgid "settings"
 msgstr "सेटिंग्स"

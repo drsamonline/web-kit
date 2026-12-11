@@ -5,34 +5,34 @@ msgstr ""
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
-#: [object Object]
+#: web-kit.js
 msgid "app_ready"
 msgstr "Ready. Your data stays on this device."
 
-#: [object Object]
+#: web-kit.js
 msgid "cancel"
 msgstr "Cancel"
 
-#: [object Object]
+#: web-kit.js
 msgid "export"
 msgstr "Export"
 
-#: [object Object]
+#: web-kit.js
 msgid "import"
 msgstr "Import"
 
-#: [object Object]
+#: web-kit.js
 msgid "language"
 msgstr "Language"
 
-#: [object Object]
+#: web-kit.js
 msgid "save"
 msgstr "Save"
 
-#: [object Object]
+#: web-kit.js
 msgid "search"
 msgstr "Search"
 
-#: [object Object]
+#: web-kit.js
 msgid "settings"
 msgstr "Settings"
