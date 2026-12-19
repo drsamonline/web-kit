@@ -85,6 +85,11 @@ Every function takes an optional `{ win }` so it is testable in Node; in a page 
 - `demo/index.html` — a working mini-app (counter, theme toggle, language
   switch, CSV export).
 - `test/index.html` — a tiny assertion page; open it and check the console.
+- `node test-node.js` — the headless suite:
+
+  ```
+  37 passed, 0 failed
+  ```
 
 ## Reading a drift report about this kit
 
